@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nova — Voice Command OS</title>
+
+  <style>
+    /* ── Reset & base ─────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-deep:      #0b0d12;
+      --bg-panel:     #11141c;
+      --bg-card:      #181c27;
+      --bg-row-alt:   #13161f;
+      --border:       #1f2535;
+      --accent:       #4f8ef7;
+      --accent-dim:   #2a4a8c;
+      --green:        #3ecf82;
+      --red:          #f7604f;
+      --yellow:       #f5c542;
+      --purple:       #a78bfa;
+      --text-primary: #e8ecf4;
+      --text-muted:   #6b7a99;
+      --text-dim:     #3d4a66;
+      --mono:         'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+      --sans:         'Inter', 'Segoe UI', system-ui, sans-serif;
+      --radius:       10px;
+      --transition:   0.2s ease;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* ── Layout shell ─────────────────────────────────────────────────────── */
+    .app {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: 100vh;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* ── Header ───────────────────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 0 16px;
+      border-bottom: 1px solid var(--border);
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-ring {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+      box-shadow: 0 0 14px rgba(79,142,247,0.35);
+      animation: pulse-ring 3s ease-in-out infinite;
+    }
+
+    @keyframes pulse-ring {
+      0%, 100% { box-shadow: 0 0 14px rgba(79,142,247,0.35); }
+      50%       { box-shadow: 0 0 28px rgba(79,142,247,0.65); }
+    }
+
+    .brand h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .brand h1 span { color: var(--accent); }
+
+    .brand p {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    /* status pill */
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 6px 14px 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      user-select: none;
+      transition: border-color var(--transition);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      transition: background var(--transition), box-shadow var(--transition);
+    }
+
+    .status-pill.listening .status-dot {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: blink-green 2s ease-in-out infinite;
+    }
+
+    .status-pill.processing .status-dot {
+      background: var(--yellow);
+      box-shadow: 0 0 8px var(--yellow);
+      animation: blink-yellow 0.7s ease-in-out infinite;
+    }
+
+    .status-pill.offline .status-dot {
+      background: var(--red);
+      box-shadow: 0 0 6px var(--red);
+    }
+
+    @keyframes blink-green  { 0%,100%{opacity:1} 50%{opacity:0.5} }
+    @keyframes blink-yellow { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    .status-pill.listening  { border-color: rgba(62,207,130,0.3); }
+    .status-pill.processing { border-color: rgba(245,197,66,0.3); }
+    .status-pill.offline    { border-color: rgba(247,96,79,0.3);  }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .last-update {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .btn-refresh {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 5px 10px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: all var(--transition);
+    }
+
+    .btn-refresh:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ── Stats row ────────────────────────────────────────────────────────── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      padding: 20px 0 0;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color var(--transition);
+    }
+
+    .stat-card:hover { border-color: var(--accent-dim); }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 700;
+      font-family: var(--mono);
+      line-height: 1;
+    }
+
+    .stat-value.accent  { color: var(--accent); }
+    .stat-value.green   { color: var(--green);  }
+    .stat-value.purple  { color: var(--purple); }
+    .stat-value.yellow  { color: var(--yellow); }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+
+    /* ── Main content ─────────────────────────────────────────────────────── */
+    main {
+      padding: 20px 0 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── Panel ────────────────────────────────────────────────────────────── */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .badge {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 7px;
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .badge.green  { border-color: rgba(62,207,130,0.4); color: var(--green);  }
+    .badge.red    { border-color: rgba(247,96,79,0.4);  color: var(--red);    }
+
+    /* ── Offline banner ───────────────────────────────────────────────────── */
+    #offline-banner {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      background: rgba(247,96,79,0.08);
+      border-bottom: 1px solid rgba(247,96,79,0.3);
+      padding: 12px 18px;
+      font-size: 13px;
+      color: var(--red);
+    }
+
+    #offline-banner.visible { display: flex; }
+
+    .offline-icon { font-size: 16px; flex-shrink: 0; }
+
+    .offline-cmd {
+      font-family: var(--mono);
+      background: rgba(255,255,255,0.07);
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+
+    /* ── Table ────────────────────────────────────────────────────────────── */
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 480px;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    thead th {
+      background: var(--bg-card);
+      padding: 9px 16px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background var(--transition);
+    }
+
+    tbody tr:nth-child(even) { background: var(--bg-row-alt); }
+    tbody tr:hover            { background: rgba(79,142,247,0.06); }
+    tbody tr:last-child       { border-bottom: none; }
+
+    tbody td {
+      padding: 10px 16px;
+      vertical-align: middle;
+    }
+
+    .col-time {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .col-command {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text-primary);
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .col-action {
+      white-space: nowrap;
+    }
+
+    .action-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 5px;
+      letter-spacing: 0.3px;
+      display: inline-block;
+    }
+
+    /* action colours */
+    .tag-open_app       { background: rgba(79,142,247,0.15);  color: #7ab0ff; }
+    .tag-web_search     { background: rgba(167,139,250,0.15); color: #c4b5fd; }
+    .tag-system_cmd     { background: rgba(62,207,130,0.15);  color: #6ee7b7; }
+    .tag-type_text      { background: rgba(245,197,66,0.15);  color: #fcd34d; }
+    .tag-unknown        { background: rgba(107,122,153,0.12); color: #6b7a99; }
+    .tag-error          { background: rgba(247,96,79,0.15);   color: #fca5a5; }
+    .tag-default        { background: rgba(79,142,247,0.10);  color: #93c5fd; }
+
+    .col-status { white-space: nowrap; }
+
+    .status-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-badge.ok  { background: rgba(62,207,130,0.15); color: var(--green); }
+    .status-badge.err { background: rgba(247,96,79,0.15);  color: var(--red);   }
+
+    .col-response {
+      color: var(--text-muted);
+      font-size: 13px;
+      max-width: 320px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ── Empty state ──────────────────────────────────────────────────────── */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 56px 24px;
+      color: var(--text-dim);
+    }
+
+    .empty-icon { font-size: 36px; opacity: 0.5; }
+    .empty-text { font-size: 14px; }
+    .empty-hint { font-size: 12px; font-family: var(--mono); }
+
+    /* ── Live feed (last 3 commands, compact) ─────────────────────────────── */
+    .live-feed {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 10px;
+      padding: 14px;
+    }
+
+    .feed-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      animation: slide-in 0.3s ease;
+    }
+
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .feed-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .feed-command {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 200px;
+    }
+
+    .feed-response {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .feed-time {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+
+    /* ── Footer ───────────────────────────────────────────────────────────── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 14px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    footer p {
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    footer code {
+      font-family: var(--mono);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      color: var(--text-muted);
+    }
+
+    .footer-right {
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .footer-right a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    /* ── Scrollbar ────────────────────────────────────────────────────────── */
+    ::-webkit-scrollbar              { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track        { background: transparent; }
+    ::-webkit-scrollbar-thumb        { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover  { background: var(--accent-dim); }
+  </style>
+</head>
+
+<body>
+<div class="app">
+
+  <!-- ── Header ──────────────────────────────────────────────────────────── -->
+  <header>
+    <div class="header-left">
+      <div class="logo-ring">🤖</div>
+      <div class="brand">
+        <h1><span>Nova</span> — Voice Command OS</h1>
+        <p>Command Dashboard &nbsp;·&nbsp; Live View</p>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <span class="last-update" id="last-update">—</span>
+      <button class="btn-refresh" id="btn-refresh" title="Force refresh">⟳ Refresh</button>
+      <div class="status-pill offline" id="status-pill">
+        <div class="status-dot"></div>
+        <span id="status-text">Connecting…</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Main ────────────────────────────────────────────────────────────── -->
+  <main>
+
+    <!-- Stats row -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Total Commands</div>
+        <div class="stat-value accent" id="stat-total">—</div>
+        <div class="stat-sub" id="stat-session">this session</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Success Rate</div>
+        <div class="stat-value green" id="stat-success">—</div>
+        <div class="stat-sub" id="stat-success-sub">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Most Used Action</div>
+        <div class="stat-value purple" id="stat-top-action" style="font-size:16px;padding-top:4px">—</div>
+        <div class="stat-sub" id="stat-top-count">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Last Command</div>
+        <div class="stat-value yellow" id="stat-last" style="font-size:13px;padding-top:6px;font-family:var(--mono)">—</div>
+        <div class="stat-sub" id="stat-last-time">—</div>
+      </div>
+    </div>
+
+    <!-- Recent commands live feed -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          ⚡ Recent Commands
+          <span class="badge" id="feed-count">0</span>
+        </div>
+        <span style="font-size:11px;color:var(--text-dim)">Latest 3</span>
+      </div>
+      <div class="live-feed" id="live-feed">
+        <div class="empty-state" style="padding:24px">
+          <div class="empty-text">Waiting for commands…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Offline banner -->
+    <div id="offline-banner">
+      <div class="offline-icon">⚠</div>
+      <div>
+        <strong>Server offline</strong> — start Nova to see live data. &nbsp;
+        Run <span class="offline-cmd">python main.py</span> for voice mode
+        or <span class="offline-cmd">python demo.py</span> for text demo mode.
+      </div>
+    </div>
+
+    <!-- Full history table -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          📋 Command History
+          <span class="badge" id="history-count">0</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="badge green" id="ok-count">0 ok</span>
+          <span class="badge red"   id="err-count">0 err</span>
+        </div>
+      </div>
+
+      <div class="table-wrap" id="table-wrap">
+        <div class="empty-state" id="empty-state">
+          <div class="empty-icon">🎙</div>
+          <div class="empty-text">No commands yet</div>
+          <div class="empty-hint">Start Nova and give a voice command.</div>
+        </div>
+        <table id="history-table" style="display:none">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Command</th>
+              <th>Action</th>
+              <th>Status</th>
+              <th>Response</th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ── Footer ──────────────────────────────────────────────────────────── -->
+  <footer>
+    <p>
+      Run <code>python main.py</code> for voice mode &nbsp;·&nbsp;
+      <code>python demo.py</code> for text demo &nbsp;·&nbsp;
+      Dashboard polls <code>localhost:8000/history</code> every 2 s
+    </p>
+    <div class="footer-right">
+      Nova Voice OS &nbsp;·&nbsp; <span id="clock">—</span>
+    </div>
+  </footer>
+
+</div><!-- /.app -->
+
+<script>
+  "use strict";
+
+  /* ── Config ───────────────────────────────────────────────────────────── */
+  const API_URL      = "http://localhost:8000/history";
+  const POLL_INTERVAL = 2000; // ms
+  const FEED_LIMIT    = 3;    // cards in the live-feed strip
+
+  /* ── State ────────────────────────────────────────────────────────────── */
+  let lastRowCount = 0;
+  let isOnline     = false;
+  let pollTimer    = null;
+
+  /* ── DOM refs ─────────────────────────────────────────────────────────── */
+  const $pill       = document.getElementById("status-pill");
+  const $pillText   = document.getElementById("status-text");
+  const $lastUpdate = document.getElementById("last-update");
+  const $banner     = document.getElementById("offline-banner");
+  const $emptyState = document.getElementById("empty-state");
+  const $table      = document.getElementById("history-table");
+  const $tbody      = document.getElementById("history-body");
+  const $feed       = document.getElementById("live-feed");
+  const $clock      = document.getElementById("clock");
+  const $refresh    = document.getElementById("btn-refresh");
+
+  /* ── Helpers ──────────────────────────────────────────────────────────── */
+
+  function fmtTime(iso) {
+    if (!iso) return "—";
+    try {
+      const d = new Date(iso);
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    } catch { return iso; }
+  }
+
+  function escHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function actionTagClass(action) {
+    const map = {
+      open_app: "tag-open_app",
+      web_search: "tag-web_search",
+      system_cmd: "tag-system_cmd",
+      type_text: "tag-type_text",
+      unknown: "tag-unknown",
+      error: "tag-error",
+    };
+    return map[action] || "tag-default";
+  }
+
+  /* ── Status pill ──────────────────────────────────────────────────────── */
+  function setStatus(mode, text) {
+    $pill.className = `status-pill ${mode}`;
+    $pillText.textContent = text;
+  }
+
+  /* ── Stats ────────────────────────────────────────────────────────────── */
+  function updateStats(entries) {
+    const total    = entries.length;
+    const successes = entries.filter(e => e.success !== false).length;
+    const rate     = total ? Math.round(successes / total * 100) : null;
+
+    // action frequency
+    const freq = {};
+    entries.forEach(e => { freq[e.action] = (freq[e.action] || 0) + 1; });
+    const topAction = Object.entries(freq).sort((a, b) => b[1] - a[1])[0];
+
+    const last = entries[entries.length - 1];
+
+    document.getElementById("stat-total").textContent       = total || "0";
+    document.getElementById("stat-success").textContent     = rate !== null ? `${rate}%` : "—";
+    document.getElementById("stat-success-sub").textContent = rate !== null
+      ? `${successes} success / ${total - successes} failed` : "no data";
+    document.getElementById("stat-top-action").textContent  = topAction ? topAction[0] : "—";
+    document.getElementById("stat-top-count").textContent   = topAction ? `${topAction[1]} time${topAction[1] !== 1 ? "s" : ""}` : "—";
+    document.getElementById("stat-last").textContent        = last ? last.text : "—";
+    document.getElementById("stat-last-time").textContent   = last ? fmtTime(last.timestamp) : "—";
+
+    document.getElementById("history-count").textContent = total;
+    document.getElementById("feed-count").textContent    = total;
+    document.getElementById("ok-count").textContent      = `${successes} ok`;
+    document.getElementById("err-count").textContent     = `${total - successes} err`;
+  }
+
+  /* ── Live feed strip (latest N entries) ─────────────────────────────── */
+  function renderFeed(entries) {
+    const recent = entries.slice(-FEED_LIMIT).reverse();
+    if (recent.length === 0) {
+      $feed.innerHTML = `<div class="empty-state" style="padding:24px"><div class="empty-text">Waiting for commands…</div></div>`;
+      return;
+    }
+
+    $feed.innerHTML = recent.map(e => {
+      const ok = e.success !== false;
+      return `
+        <div class="feed-card">
+          <div class="feed-card-top">
+            <span class="feed-command">${escHtml(e.text)}</span>
+            <span class="status-badge ${ok ? "ok" : "err"}">${ok ? "✓ OK" : "✗ Err"}</span>
+          </div>
+          <div class="feed-response">${escHtml(e.message || "—")}</div>
+          <div class="feed-time">${fmtTime(e.timestamp)} &nbsp;·&nbsp; ${escHtml(e.action || "—")}</div>
+        </div>`;
+    }).join("");
+  }
+
+  /* ── History table ────────────────────────────────────────────────────── */
+  function renderTable(entries) {
+    if (entries.length === 0) {
+      $emptyState.style.display = "";
+      $table.style.display      = "none";
+      return;
+    }
+
+    $emptyState.style.display = "none";
+    $table.style.display      = "";
+
+    // Only append new rows (avoid full re-render flicker)
+    if (entries.length > lastRowCount) {
+      const newEntries = entries.slice(lastRowCount);
+      newEntries.forEach(e => {
+        const ok  = e.success !== false;
+        const tr  = document.createElement("tr");
+
+        const paramsStr = e.params && Object.keys(e.params).length
+          ? JSON.stringify(e.params) : "";
+
+        tr.innerHTML = `
+          <td class="col-time">${escHtml(fmtTime(e.timestamp))}</td>
+          <td class="col-command" title="${escHtml(e.text)}">${escHtml(e.text)}</td>
+          <td class="col-action">
+            <span class="action-tag ${actionTagClass(e.action)}" title="${escHtml(paramsStr)}">
+              ${escHtml(e.action || "—")}
+            </span>
+          </td>
+          <td class="col-status">
+            <span class="status-badge ${ok ? "ok" : "err"}">
+              ${ok ? "✓ Success" : "✗ Failed"}
+            </span>
+          </td>
+          <td class="col-response" title="${escHtml(e.message)}">${escHtml(e.message || "—")}</td>`;
+
+        $tbody.appendChild(tr);
+      });
+
+      lastRowCount = entries.length;
+
+      // Auto-scroll to latest
+      const wrap = document.getElementById("table-wrap");
+      wrap.scrollTop = wrap.scrollHeight;
+    }
+  }
+
+  /* ── Fetch & render ───────────────────────────────────────────────────── */
+  async function fetchHistory() {
+    try {
+      setStatus("processing", "Fetching…");
+
+      const res = await fetch(API_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const data = await res.json();
+      const entries = Array.isArray(data) ? data : (data.history || []);
+
+      // Mark server online
+      if (!isOnline) {
+        isOnline = true;
+        $banner.classList.remove("visible");
+      }
+
+      setStatus("listening", "Listening");
+      $lastUpdate.textContent = `Updated ${new Date().toLocaleTimeString()}`;
+
+      updateStats(entries);
+      renderFeed(entries);
+      renderTable(entries);
+
+    } catch (err) {
+      isOnline = false;
+      setStatus("offline", "Server offline");
+      $banner.classList.add("visible");
+
+      // Show empty state if table is empty
+      if (lastRowCount === 0) {
+        $emptyState.style.display = "";
+        $table.style.display      = "none";
+      }
+    }
+  }
+
+  /* ── Clock ────────────────────────────────────────────────────────────── */
+  function updateClock() {
+    $clock.textContent = new Date().toLocaleTimeString([], {
+      hour: "2-digit", minute: "2-digit", second: "2-digit"
+    });
+  }
+
+  /* ── Manual refresh ───────────────────────────────────────────────────── */
+  $refresh.addEventListener("click", () => {
+    // Reset so table re-renders fully on next fetch
+    lastRowCount = 0;
+    $tbody.innerHTML = "";
+    fetchHistory();
+  });
+
+  /* ── Bootstrap ────────────────────────────────────────────────────────── */
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  fetchHistory();
+  pollTimer = setInterval(fetchHistory, POLL_INTERVAL);
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Nova Voice Assistant — Python dependencies
+# Install with: pip install -r requirements.txt
+
+# --- Speech / Audio ---
+faster-whisper          # CTranslate2-backed Whisper: fast, accurate, CPU-friendly
+sounddevice             # Cross-platform mic capture (PortAudio backend)
+numpy                   # Audio array manipulation
+scipy                   # Signal processing (resampling, filtering)
+
+# --- Desktop Automation ---
+pyautogui               # Cross-platform keyboard / mouse control
+
+# --- Browser Automation ---
+playwright              # Headless / headed browser control
+# After installing: python -m playwright install chromium
+
+# --- Networking / Utilities ---
+requests                # HTTP client for API calls, web scraping helpers
+
+# --- Optional: faster audio I/O on Linux ---
+# soundfile             # Uncomment if you need WAV read/write
