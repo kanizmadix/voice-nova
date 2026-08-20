@@ -220,3 +220,9 @@ class ActionResult:
     message: str        # spoken aloud by voice_output
     error: Optional[str] = None
 ```
+
+## Live Project Guide
+
+Explore the wake-word pipeline, local speech stack, desktop actions, platform support and verified setup steps at **https://kanizmadix.github.io/voice-nova/**.
+
+The hosted page is a static project overview. Nova itself runs on your machine because it needs microphone access, a locally downloaded Whisper model and OS automation permissions. No API key is required.
