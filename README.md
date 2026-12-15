@@ -11,9 +11,9 @@ Say **"Hey Nova"** (or **"Jarvis"**) followed by your command and Nova will exec
 main.py
   └── orchestrator.py          ← pipeline glue
         ├── voice_input.py     ← mic capture + Whisper STT + wake word  [THIS REPO]
-        ├── command_parser.py  ← intent + entity extraction              [external agent]
-        ├── action_engine.py   ← executes structured commands            [external agent]
-        └── voice_output.py    ← text-to-speech playback                 [external agent]
+        ├── command_parser.py  ← intent + entity extraction
+        ├── action_engine.py   ← executes structured commands
+        └── voice_output.py    ← text-to-speech playback
 
 models.py   ← shared dataclasses (TranscriptResult, ParsedCommand, ActionResult)
 config.py   ← all constants and tuneable settings
@@ -58,17 +58,16 @@ pip install -r requirements.txt
 python -m playwright install chromium
 ```
 
-### 4. Install the three external agent modules
+The parser, action engine and speech output are included in the repository.
+On Linux, install eSpeak or eSpeak NG if you want offline speech output.
 
-Place the following files (provided by other agents) in this directory:
+For typed input on a machine without a microphone:
 
-| File | Purpose |
-|------|---------|
-| `command_parser.py` | Parses a `TranscriptResult` → `ParsedCommand` |
-| `action_engine.py`  | Executes a `ParsedCommand` → `ActionResult` |
-| `voice_output.py`   | Speaks a string aloud via TTS |
+```bash
+python demo.py --no-tts
+```
 
-Each module must match the interface contract in `models.py`.
+The typed demo executes recognized desktop actions. Try `what is the current time` to check the setup without opening an app.
 
 ---
 
