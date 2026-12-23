@@ -122,7 +122,7 @@ Once the wake word is detected, speak any of:
 ### System Commands
 ```
 "Take a screenshot"
-"Set volume to 50 percent"
+"Turn the volume down"
 "Mute the volume"
 "Lock the screen"
 "What time is it"
@@ -131,7 +131,7 @@ Once the wake word is detected, speak any of:
 ### Browser / Web
 ```
 "Go to github.com"
-"Open YouTube"
+"Open youtube.com"
 "Navigate to news.ycombinator.com"
 ```
 
