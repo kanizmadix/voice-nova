@@ -81,7 +81,7 @@ def _normalize_app_name(raw: str) -> str:
 def _normalize_url(raw: str) -> str:
     """Ensure the URL has a scheme."""
     raw = raw.strip()
-    if raw.startswith("http://") or raw.startswith("https://"):
+    if raw.lower().startswith(("http://", "https://")):
         return raw
     return f"https://{raw}"
 
@@ -173,6 +173,16 @@ def _add_rule(
     _RULES.append((re.compile(pattern, re.IGNORECASE), action, extractor, confidence))
 
 
+# --- open_url ---
+_add_rule(
+    r"(?:go\s+to|navigate\s+to|visit)\s+(?P<url>\S+)",
+    "open_url", _extract_url,
+)
+_add_rule(
+    r"open\s+(?P<url>(?:https?://\S+|\S+\.(?:com|org|net|io|gov|edu|co)\S*))",
+    "open_url", _extract_url,
+)
+
 # --- open_app ---
 _add_rule(
     r"(?:open|launch|start)\s+(?P<app>.+)",
@@ -185,16 +195,6 @@ _add_rule(
     "web_search", _extract_query,
 )
 
-# --- open_url ---
-_add_rule(
-    r"(?:go\s+to|visit)\s+(?P<url>\S+)",
-    "open_url", _extract_url,
-)
-_add_rule(
-    r"open\s+(?P<url>(?:https?://\S+|\S+\.(?:com|org|net|io|gov|edu|co)\S*))",
-    "open_url", _extract_url,
-)
-
 # --- system_cmd: screenshot ---
 _add_rule(
     r"(?:take\s+a?\s*screenshot|capture\s+(?:the\s+)?screen)",
@@ -203,7 +203,7 @@ _add_rule(
 
 # --- system_cmd: time ---
 _add_rule(
-    r"(?:what(?:'s|\s+is)\s+the\s+(?:current\s+)?time|current\s+time|tell\s+me\s+the\s+time)",
+    r"(?:what\s+time\s+is\s+it|what(?:'s|\s+is)\s+the\s+(?:current\s+)?time|current\s+time|tell\s+me\s+the\s+time)",
     "system_cmd", _extract_time,
 )
 
@@ -215,7 +215,7 @@ _add_rule(
 
 # --- system_cmd: shutdown ---
 _add_rule(
-    r"(?:shut\s*down(?:\s+(?:the\s+)?(?:system|computer|mac))?|power\s+off)",
+    r"(?:shut\s*down(?:\s+(?:the\s+)?(?:system|computer|mac))?|power\s+off)[.!?]*$",
     "system_cmd", _extract_shutdown,
 )
 
@@ -233,13 +233,13 @@ _add_rule(
 
 # --- system_cmd: volume_up ---
 _add_rule(
-    r"(?:volume\s+up|turn\s+(?:up\s+)?(?:the\s+)?volume\s*(?:up)?|increase\s+(?:the\s+)?volume)",
+    r"(?:volume\s+up|turn\s+(?:up\s+(?:the\s+)?volume|(?:the\s+)?volume\s+up)|increase\s+(?:the\s+)?volume)",
     "system_cmd", _extract_volume_up,
 )
 
 # --- system_cmd: volume_down ---
 _add_rule(
-    r"(?:volume\s+down|turn\s+(?:down\s+)?(?:the\s+)?volume\s*(?:down)?|decrease\s+(?:the\s+)?volume|lower\s+(?:the\s+)?volume)",
+    r"(?:volume\s+down|turn\s+(?:down\s+(?:the\s+)?volume|(?:the\s+)?volume\s+down)|decrease\s+(?:the\s+)?volume|lower\s+(?:the\s+)?volume)",
     "system_cmd", _extract_volume_down,
 )
 
@@ -286,10 +286,11 @@ def parse_command(transcript: TranscriptResult) -> ParsedCommand:
         A ParsedCommand with action, params, raw_text, and confidence.
     """
     text = transcript.text.strip()
-    lowered = text.lower()
+    # Match intent at the start so dictation cannot trigger embedded actions.
+    command = re.sub(r"^(?:please|can you|could you)\s+", "", text, flags=re.I)
 
     for pattern, action, extractor, rule_confidence in _RULES:
-        match = pattern.search(lowered)
+        match = pattern.match(command)
         if match:
             try:
                 params = extractor(match)
