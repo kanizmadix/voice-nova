@@ -6,6 +6,7 @@ faster-whisper          # CTranslate2-backed Whisper: fast, accurate, CPU-friend
 sounddevice             # Cross-platform mic capture (PortAudio backend)
 numpy                   # Audio array manipulation
 scipy                   # Signal processing (resampling, filtering)
+pyttsx3                 # Offline text-to-speech backend
 
 # --- Desktop Automation ---
 pyautogui               # Cross-platform keyboard / mouse control
